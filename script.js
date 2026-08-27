@@ -360,7 +360,7 @@
         img.src = src;
         img.alt = `${etapa.titulo} — foto ${idx + 1}`;
         img.loading = idx === 0 ? 'eager' : 'lazy';
-        img.tabIndex = 0;
+        img.tabIndex = idx === 0 ? 0 : -1;
         img.setAttribute('role', 'button');
         img.setAttribute('aria-label', `Ampliar ${img.alt}`);
         img.addEventListener('click', () => openLightbox(src, img.alt));
@@ -422,18 +422,27 @@
       const oldSlide = slides[slideIndex];
       const newSlide = slides[newIndex];
 
+      const oldImg = oldSlide?.querySelector('img');
+      const newImg = newSlide?.querySelector('img');
+      const moveFocus = oldImg === document.activeElement;
+
       if (oldSlide) {
-        launchFlyingPhoto(oldSlide.querySelector('img'));
+        launchFlyingPhoto(oldImg);
         // Oculta la foto original al instante (sin transición): la copia
         // que vuela por la pantalla toma el relevo visualmente.
         oldSlide.style.transition = 'none';
         oldSlide.classList.remove('is-active');
+        if (oldImg) oldImg.tabIndex = -1;
         requestAnimationFrame(() => { oldSlide.style.transition = ''; });
       }
-      if (newSlide) newSlide.classList.add('is-active');
+      if (newSlide) {
+        newSlide.classList.add('is-active');
+        if (newImg) newImg.tabIndex = 0;
+      }
 
       slideIndex = newIndex;
       updateDots();
+      if (moveFocus && newImg) newImg.focus();
     }
     function nextSlide() { goToSlide(slideIndex + 1); }
     function prevSlide() { goToSlide(slideIndex - 1); }
@@ -581,7 +590,17 @@
     lightboxClose.addEventListener('click', closeLightbox);
     lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !lightbox.hidden) closeLightbox();
+      if (lightbox.hidden) return;
+      if (e.key === 'Escape') {
+        closeLightbox();
+        return;
+      }
+      if (e.key === 'Tab') {
+        // El visor solo contiene un control interactivo: mantener el foco
+        // en Cerrar evita acceder a elementos ocultos detrás del diálogo.
+        e.preventDefault();
+        lightboxClose.focus();
+      }
     });
 
     renderTabs();

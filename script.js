@@ -69,8 +69,16 @@
   /* 2. CUENTA REGRESIVA                                               */
   /* ---------------------------------------------------------------- */
   function getTargetDate() {
-    const iso = CONFIG?.evento?.fechaObjetivoISO || '2026-11-28T15:00:00-05:00';
-    return new Date(iso);
+    const fallbackIso = '2026-11-28T15:00:00-05:00';
+    const configuredIso = CONFIG?.evento?.fechaObjetivoISO;
+    const target = new Date(configuredIso || fallbackIso);
+
+    if (Number.isNaN(target.getTime())) {
+      console.warn('La fecha del evento no es válida; se usará la fecha predeterminada.');
+      return new Date(fallbackIso);
+    }
+
+    return target;
   }
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -86,6 +94,7 @@
     const celebrationMsg = document.getElementById('celebration-message');
 
     let finished = false;
+    let intervalId = null;
 
     function tick() {
       if (finished) return;
@@ -98,7 +107,7 @@
         elMinutes.textContent = '00';
         elSeconds.textContent = '00';
         finished = true;
-        clearInterval(intervalId);
+        if (intervalId !== null) clearInterval(intervalId);
         panel.style.display = 'none';
         celebrationMsg.textContent = CONFIG?.evento?.mensajeCelebracion || '¡Llegó el gran día! 🎓✨';
         celebration.hidden = false;
@@ -121,7 +130,7 @@
     }
 
     tick();
-    const intervalId = setInterval(tick, 1000);
+    if (!finished) intervalId = setInterval(tick, 1000);
   }
 
   /* Pequeña animación de confeti dorado al llegar a cero */

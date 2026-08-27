@@ -159,11 +159,11 @@
   </div>
 
   <!-- QR modal -->
-  <div class="qr-modal" id="qr-modal" hidden>
+  <div class="qr-modal" id="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title" hidden>
     <div class="qr-modal-content">
       <button id="qr-close" class="qr-close" aria-label="Cerrar">&times;</button>
       <div id="qr-code"></div>
-      <p>Escanea para compartir</p>
+      <p id="qr-modal-title">Escanea para compartir</p>
     </div>
   </div>
 

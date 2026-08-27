@@ -2,7 +2,7 @@
    Cachea el "app shell" para que la página cargue instantáneamente
    y funcione, en gran parte, sin conexión. */
 
-const CACHE_NAME = 'transicion-2026-v3';
+const CACHE_NAME = 'transicion-2026-v4';
 // Solo el "app shell" que siempre existe. El audio y otros archivos opcionales
 // NO van aquí: cache.addAll() falla en bloque si un solo recurso da 404, lo
 // que dejaba la app completa sin caché offline si aún no se había subido la
@@ -38,20 +38,34 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+async function fetchAndCache(request) {
+  const response = await fetch(request);
+  if (response && response.status === 200) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  const url = new URL(event.request.url);
+  const needsFreshContent = event.request.mode === 'navigate' || url.pathname.endsWith('/config.json');
+
+  if (needsFreshContent) {
+    event.respondWith(
+      fetchAndCache(event.request).catch(async () =>
+        (await caches.match(event.request)) ||
+        (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)
+      )
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    caches.match(event.request).then((cached) =>
+      cached || fetchAndCache(event.request).catch(() => cached)
+    )
   );
 });

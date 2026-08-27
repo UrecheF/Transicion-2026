@@ -807,6 +807,10 @@
     const titulo = share.titulo || document.title;
     const texto = encodeURIComponent(`${titulo} - ${share.descripcion || ''}`);
     const encodedUrl = encodeURIComponent(url);
+    const qrModal = document.getElementById('qr-modal');
+    const qrClose = document.getElementById('qr-close');
+    const qrTrigger = document.getElementById('share-qr');
+    let previousBodyOverflow = '';
 
     document.getElementById('share-whatsapp').href = `https://wa.me/?text=${texto}%20${encodedUrl}`;
     document.getElementById('share-facebook').href = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
@@ -831,10 +835,26 @@
       }
     });
 
-    document.getElementById('share-qr').addEventListener('click', () => openQrModal(url));
+    qrTrigger.addEventListener('click', () => {
+      previousBodyOverflow = document.body.style.overflow;
+      openQrModal(url);
+      document.body.style.overflow = 'hidden';
+      qrClose.focus();
+    });
 
-    document.getElementById('qr-close').addEventListener('click', () => {
-      document.getElementById('qr-modal').hidden = true;
+    function closeQrModal() {
+      if (qrModal.hidden) return;
+      qrModal.hidden = true;
+      document.body.style.overflow = previousBodyOverflow;
+      qrTrigger.focus();
+    }
+
+    qrClose.addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (event) => {
+      if (event.target === qrModal) closeQrModal();
+    });
+    qrModal.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeQrModal();
     });
 
     // Web Share API nativa en móviles, si está disponible, mediante el mismo botón principal

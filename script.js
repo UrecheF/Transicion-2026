@@ -279,6 +279,7 @@
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
     const lightboxClose = document.getElementById('lightbox-close');
+    let lightboxTrigger = null;
 
     // Elementos del carrusel
     const carouselEl = document.getElementById('gallery-carousel');
@@ -350,7 +351,16 @@
         img.src = src;
         img.alt = `${etapa.titulo} — foto ${idx + 1}`;
         img.loading = idx === 0 ? 'eager' : 'lazy';
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', `Ampliar ${img.alt}`);
         img.addEventListener('click', () => openLightbox(src, img.alt));
+        img.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openLightbox(src, img.alt);
+          }
+        });
         slide.appendChild(img);
         trackEl.appendChild(slide);
 
@@ -486,8 +496,17 @@
         img.src = src;
         img.alt = `${etapa.titulo} — foto ${idx + 1}`;
         img.loading = 'lazy';
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', `Ampliar ${img.alt}`);
         img.style.transitionDelay = `${Math.min(idx, 14) * 0.05}s`;
         img.addEventListener('click', () => openLightbox(src, img.alt));
+        img.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openLightbox(src, img.alt);
+          }
+        });
         gridEl.appendChild(img);
       });
 
@@ -532,14 +551,21 @@
 
     /* ---------- Lightbox (zoom de una foto) ---------- */
     function openLightbox(src, alt) {
+      lightboxTrigger = document.activeElement;
       lightboxImg.src = src;
       lightboxImg.alt = alt;
       lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      lightboxClose.focus();
       if (viewMode === 'carousel') stopAutoplay();
     }
     function closeLightbox() {
+      if (lightbox.hidden) return;
       lightbox.hidden = true;
       lightboxImg.removeAttribute('src');
+      document.body.style.overflow = '';
+      if (lightboxTrigger instanceof HTMLElement) lightboxTrigger.focus();
+      lightboxTrigger = null;
       if (viewMode === 'carousel' && autoplayOn) startAutoplay();
     }
 

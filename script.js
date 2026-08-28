@@ -819,11 +819,23 @@
     document.getElementById('share-x').href = `https://twitter.com/intent/tweet?text=${texto}&url=${encodedUrl}`;
     document.getElementById('share-email').href = `mailto:?subject=${encodeURIComponent(titulo)}&body=${texto}%20${encodedUrl}`;
 
+    function setShareMenuOpen(open, { focusMenu = false, restoreFocus = false } = {}) {
+      shareMenu.hidden = !open;
+      shareToggle.setAttribute('aria-expanded', String(open));
+
+      if (focusMenu) shareMenu.querySelector('a, button')?.focus();
+      if (restoreFocus) shareToggle.focus();
+    }
+
     shareToggle.addEventListener('click', () => {
-      shareMenu.hidden = !shareMenu.hidden;
+      const open = shareMenu.hidden;
+      setShareMenuOpen(open, { focusMenu: open });
     });
     document.addEventListener('click', (e) => {
-      if (!shareMenu.hidden && !e.target.closest('.share-panel')) shareMenu.hidden = true;
+      if (!shareMenu.hidden && !e.target.closest('.share-panel')) setShareMenuOpen(false);
+    });
+    shareMenu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setShareMenuOpen(false, { restoreFocus: true });
     });
 
     document.getElementById('share-copy').addEventListener('click', async () => {

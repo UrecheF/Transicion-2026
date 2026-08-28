@@ -59,7 +59,7 @@
       <div class="names-layer" id="names-layer" aria-hidden="true"></div>
 
       <!-- Countdown overlay, positioned to match the original ornate frame -->
-      <section class="countdown-panel" id="countdown-panel" aria-live="polite">
+      <section class="countdown-panel" id="countdown-panel" role="timer" aria-live="off" aria-label="Cuenta regresiva para la ceremonia">
         <div class="countdown-labels">
           <span>DÍAS</span><span>HORAS</span><span>MINUTOS</span><span>SEGUNDOS</span>
         </div>
@@ -72,7 +72,7 @@
       </section>
 
       <!-- Celebration overlay, hidden until countdown reaches zero -->
-      <section class="celebration" id="celebration" hidden>
+      <section class="celebration" id="celebration" role="status" aria-live="polite" aria-atomic="true" hidden>
         <div class="celebration-content">
           <p class="celebration-message" id="celebration-message"></p>
         </div>

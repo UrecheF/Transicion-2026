@@ -41,8 +41,11 @@ self.addEventListener('activate', (event) => {
 async function fetchAndCache(request, event) {
   const response = await fetch(request);
   if (response && response.status === 200) {
+    // Clonar antes de cualquier espera evita que el navegador bloquee
+    // el cuerpo original mientras se abre Cache Storage.
+    const responseForCache = response.clone();
     const cacheWrite = caches.open(CACHE_NAME)
-      .then((cache) => cache.put(request, response.clone()))
+      .then((cache) => cache.put(request, responseForCache))
       .catch((error) => {
         console.warn('No se pudo guardar el recurso en caché.', error);
       });

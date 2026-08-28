@@ -38,11 +38,17 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-async function fetchAndCache(request) {
+async function fetchAndCache(request, event) {
   const response = await fetch(request);
   if (response && response.status === 200) {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put(request, response.clone());
+    const cacheWrite = caches.open(CACHE_NAME)
+      .then((cache) => cache.put(request, response.clone()))
+      .catch((error) => {
+        console.warn('No se pudo guardar el recurso en caché.', error);
+      });
+
+    // Mantiene viva la escritura sin retrasar la respuesta de red.
+    event.waitUntil(cacheWrite);
   }
   return response;
 }
@@ -55,7 +61,7 @@ self.addEventListener('fetch', (event) => {
 
   if (needsFreshContent) {
     event.respondWith(
-      fetchAndCache(event.request).catch(async () =>
+      fetchAndCache(event.request, event).catch(async () =>
         (await caches.match(event.request)) ||
         (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)
       )
@@ -65,7 +71,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(event.request).then((cached) =>
-      cached || fetchAndCache(event.request).catch(() => cached)
+      cached || fetchAndCache(event.request, event).catch(() => cached)
     )
   );
 });

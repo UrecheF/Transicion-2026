@@ -318,19 +318,38 @@
     /* ---------- Pestañas de etapa (párvulo, prejardín...) ---------- */
     function renderTabs() {
       tabsEl.innerHTML = '';
-      etapas.forEach((etapa) => {
+      etapas.forEach((etapa, index) => {
         const btn = document.createElement('button');
         btn.type = 'button';
+        btn.id = `gallery-tab-${etapa.id}`;
         btn.className = 'gallery-tab' + (etapa.id === activeId ? ' gallery-tab--active' : '');
         btn.textContent = etapa.titulo;
         btn.setAttribute('role', 'tab');
         btn.setAttribute('aria-selected', etapa.id === activeId ? 'true' : 'false');
+        btn.setAttribute('aria-controls', viewMode === 'carousel' ? 'gallery-carousel' : 'gallery-grid');
+        btn.tabIndex = etapa.id === activeId ? 0 : -1;
         btn.addEventListener('click', () => {
           if (activeId === etapa.id) return;
           activeId = etapa.id;
           slideIndex = 0;
           renderTabs();
           renderCurrentView();
+        });
+        btn.addEventListener('keydown', (event) => {
+          let nextIndex = null;
+          if (event.key === 'ArrowRight') nextIndex = (index + 1) % etapas.length;
+          if (event.key === 'ArrowLeft') nextIndex = (index - 1 + etapas.length) % etapas.length;
+          if (event.key === 'Home') nextIndex = 0;
+          if (event.key === 'End') nextIndex = etapas.length - 1;
+          if (nextIndex === null) return;
+
+          event.preventDefault();
+          event.stopPropagation();
+          activeId = etapas[nextIndex].id;
+          slideIndex = 0;
+          renderTabs();
+          renderCurrentView();
+          tabsEl.querySelector('[aria-selected="true"]')?.focus();
         });
         tabsEl.appendChild(btn);
       });
@@ -547,6 +566,11 @@
 
     /* ---------- Alternar entre carrusel y cuadrícula ---------- */
     function renderCurrentView() {
+      btnModeCarousel.setAttribute('aria-pressed', String(viewMode === 'carousel'));
+      btnModeGrid.setAttribute('aria-pressed', String(viewMode === 'grid'));
+      tabsEl.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.setAttribute('aria-controls', viewMode === 'carousel' ? 'gallery-carousel' : 'gallery-grid');
+      });
       if (viewMode === 'carousel') {
         carouselEl.hidden = false;
         gridEl.hidden = true;

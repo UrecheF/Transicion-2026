@@ -854,7 +854,16 @@
       if (event.target === qrModal) closeQrModal();
     });
     qrModal.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeQrModal();
+      if (event.key === 'Escape') {
+        closeQrModal();
+        return;
+      }
+      if (event.key === 'Tab') {
+        // El diálogo solo contiene un control interactivo: mantener el foco
+        // en Cerrar impide navegar hacia elementos ocultos detrás del modal.
+        event.preventDefault();
+        qrClose.focus();
+      }
     });
 
     // Web Share API nativa en móviles, si está disponible, mediante el mismo botón principal

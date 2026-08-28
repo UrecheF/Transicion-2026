@@ -302,11 +302,18 @@
 
     if (conf.titulo) titleEl.textContent = conf.titulo;
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let activeId = etapas[0].id;
     let viewMode = 'carousel'; // 'carousel' | 'grid'
     let slideIndex = 0;
     let autoplayTimer = null;
-    let autoplayOn = true;
+    let autoplayOn = !reducedMotion;
+
+    autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
+    autoplayBtn.setAttribute(
+      'aria-label',
+      autoplayOn ? 'Pausar reproducción automática' : 'Iniciar reproducción automática'
+    );
 
     /* ---------- Pestañas de etapa (párvulo, prejardín...) ---------- */
     function renderTabs() {
@@ -393,7 +400,7 @@
     }
 
     function launchFlyingPhoto(imgEl) {
-      if (!imgEl) return;
+      if (!imgEl || reducedMotion) return;
       const rect = imgEl.getBoundingClientRect();
       const clone = document.createElement('img');
       clone.src = imgEl.currentSrc || imgEl.src;

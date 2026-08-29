@@ -796,6 +796,21 @@
       audio.play().then(updateIcons).catch(() => { /* el navegador bloqueó el autoplay */ });
     }
 
+    // Evita mezclar dos fuentes de audio: al iniciar un video se pausa la
+    // música ambiental, y al reanudar la música se detienen los videos.
+    document.addEventListener('play', (event) => {
+      if (event.target instanceof HTMLVideoElement && !audio.paused) {
+        audio.pause();
+      }
+    }, true);
+    audio.addEventListener('play', () => {
+      document.querySelectorAll('video').forEach((video) => {
+        if (!video.paused) video.pause();
+      });
+      updateIcons();
+    });
+    audio.addEventListener('pause', updateIcons);
+
     toggleBtn.addEventListener('click', () => {
       if (audio.paused) playAudio(); else audio.pause();
       updateIcons();

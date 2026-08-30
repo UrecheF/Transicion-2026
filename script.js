@@ -302,18 +302,23 @@
 
     if (conf.titulo) titleEl.textContent = conf.titulo;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = reducedMotionQuery.matches;
     let activeId = etapas[0].id;
     let viewMode = 'carousel'; // 'carousel' | 'grid'
     let slideIndex = 0;
     let autoplayTimer = null;
     let autoplayOn = !reducedMotion;
 
-    autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
-    autoplayBtn.setAttribute(
-      'aria-label',
-      autoplayOn ? 'Pausar reproducción automática' : 'Iniciar reproducción automática'
-    );
+    function updateAutoplayControl() {
+      autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
+      autoplayBtn.setAttribute(
+        'aria-label',
+        autoplayOn ? 'Pausar reproducción automática' : 'Iniciar reproducción automática'
+      );
+    }
+
+    updateAutoplayControl();
 
     /* ---------- Pestañas de etapa (párvulo, prejardín...) ---------- */
     function renderTabs() {
@@ -482,12 +487,29 @@
       autoplayTimer = null;
     }
 
+    function handleMotionPreferenceChange(event) {
+      reducedMotion = event.matches;
+      if (!reducedMotion) return;
+
+      // Si la preferencia cambia con la página abierta, detener el movimiento
+      // inmediatamente. No se reactiva solo al desactivar la preferencia:
+      // esa decisión queda en manos de la persona usuaria.
+      autoplayOn = false;
+      stopAutoplay();
+      updateAutoplayControl();
+    }
+
+    if (typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', handleMotionPreferenceChange);
+    } else {
+      reducedMotionQuery.addListener(handleMotionPreferenceChange);
+    }
+
     prevBtn.addEventListener('click', () => { prevSlide(); if (autoplayOn) startAutoplay(); });
     nextBtn.addEventListener('click', () => { nextSlide(); if (autoplayOn) startAutoplay(); });
     autoplayBtn.addEventListener('click', () => {
       autoplayOn = !autoplayOn;
-      autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
-      autoplayBtn.setAttribute('aria-label', autoplayOn ? 'Pausar reproducción automática' : 'Reanudar reproducción automática');
+      updateAutoplayControl();
       if (autoplayOn) startAutoplay(); else stopAutoplay();
     });
 

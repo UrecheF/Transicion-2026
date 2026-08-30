@@ -69,8 +69,16 @@
   /* 2. CUENTA REGRESIVA                                               */
   /* ---------------------------------------------------------------- */
   function getTargetDate() {
-    const iso = CONFIG?.evento?.fechaObjetivoISO || '2026-11-28T15:00:00-05:00';
-    return new Date(iso);
+    const fallbackIso = '2026-11-28T15:00:00-05:00';
+    const configuredIso = CONFIG?.evento?.fechaObjetivoISO;
+    const target = new Date(configuredIso || fallbackIso);
+
+    if (Number.isNaN(target.getTime())) {
+      console.warn('La fecha del evento no es válida; se usará la fecha predeterminada.');
+      return new Date(fallbackIso);
+    }
+
+    return target;
   }
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -86,6 +94,7 @@
     const celebrationMsg = document.getElementById('celebration-message');
 
     let finished = false;
+    let intervalId = null;
 
     function tick() {
       if (finished) return;
@@ -98,7 +107,7 @@
         elMinutes.textContent = '00';
         elSeconds.textContent = '00';
         finished = true;
-        clearInterval(intervalId);
+        if (intervalId !== null) clearInterval(intervalId);
         panel.style.display = 'none';
         celebrationMsg.textContent = CONFIG?.evento?.mensajeCelebracion || '¡Llegó el gran día! 🎓✨';
         celebration.hidden = false;
@@ -121,7 +130,7 @@
     }
 
     tick();
-    const intervalId = setInterval(tick, 1000);
+    if (!finished) intervalId = setInterval(tick, 1000);
   }
 
   /* Pequeña animación de confeti dorado al llegar a cero */
@@ -279,6 +288,7 @@
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
     const lightboxClose = document.getElementById('lightbox-close');
+    let lightboxTrigger = null;
 
     // Elementos del carrusel
     const carouselEl = document.getElementById('gallery-carousel');
@@ -292,28 +302,59 @@
 
     if (conf.titulo) titleEl.textContent = conf.titulo;
 
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = reducedMotionQuery.matches;
     let activeId = etapas[0].id;
     let viewMode = 'carousel'; // 'carousel' | 'grid'
     let slideIndex = 0;
     let autoplayTimer = null;
-    let autoplayOn = true;
+    let autoplayOn = !reducedMotion;
+
+    function updateAutoplayControl() {
+      autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
+      autoplayBtn.setAttribute(
+        'aria-label',
+        autoplayOn ? 'Pausar reproducción automática' : 'Iniciar reproducción automática'
+      );
+    }
+
+    updateAutoplayControl();
 
     /* ---------- Pestañas de etapa (párvulo, prejardín...) ---------- */
     function renderTabs() {
       tabsEl.innerHTML = '';
-      etapas.forEach((etapa) => {
+      etapas.forEach((etapa, index) => {
         const btn = document.createElement('button');
         btn.type = 'button';
+        btn.id = `gallery-tab-${etapa.id}`;
         btn.className = 'gallery-tab' + (etapa.id === activeId ? ' gallery-tab--active' : '');
         btn.textContent = etapa.titulo;
         btn.setAttribute('role', 'tab');
         btn.setAttribute('aria-selected', etapa.id === activeId ? 'true' : 'false');
+        btn.setAttribute('aria-controls', viewMode === 'carousel' ? 'gallery-carousel' : 'gallery-grid');
+        btn.tabIndex = etapa.id === activeId ? 0 : -1;
         btn.addEventListener('click', () => {
           if (activeId === etapa.id) return;
           activeId = etapa.id;
           slideIndex = 0;
           renderTabs();
           renderCurrentView();
+        });
+        btn.addEventListener('keydown', (event) => {
+          let nextIndex = null;
+          if (event.key === 'ArrowRight') nextIndex = (index + 1) % etapas.length;
+          if (event.key === 'ArrowLeft') nextIndex = (index - 1 + etapas.length) % etapas.length;
+          if (event.key === 'Home') nextIndex = 0;
+          if (event.key === 'End') nextIndex = etapas.length - 1;
+          if (nextIndex === null) return;
+
+          event.preventDefault();
+          event.stopPropagation();
+          activeId = etapas[nextIndex].id;
+          slideIndex = 0;
+          renderTabs();
+          renderCurrentView();
+          tabsEl.querySelector('[aria-selected="true"]')?.focus();
         });
         tabsEl.appendChild(btn);
       });
@@ -350,7 +391,16 @@
         img.src = src;
         img.alt = `${etapa.titulo} — foto ${idx + 1}`;
         img.loading = idx === 0 ? 'eager' : 'lazy';
+        img.tabIndex = idx === 0 ? 0 : -1;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', `Ampliar ${img.alt}`);
         img.addEventListener('click', () => openLightbox(src, img.alt));
+        img.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openLightbox(src, img.alt);
+          }
+        });
         slide.appendChild(img);
         trackEl.appendChild(slide);
 
@@ -374,7 +424,7 @@
     }
 
     function launchFlyingPhoto(imgEl) {
-      if (!imgEl) return;
+      if (!imgEl || reducedMotion) return;
       const rect = imgEl.getBoundingClientRect();
       const clone = document.createElement('img');
       clone.src = imgEl.currentSrc || imgEl.src;
@@ -403,18 +453,27 @@
       const oldSlide = slides[slideIndex];
       const newSlide = slides[newIndex];
 
+      const oldImg = oldSlide?.querySelector('img');
+      const newImg = newSlide?.querySelector('img');
+      const moveFocus = oldImg === document.activeElement;
+
       if (oldSlide) {
-        launchFlyingPhoto(oldSlide.querySelector('img'));
+        launchFlyingPhoto(oldImg);
         // Oculta la foto original al instante (sin transición): la copia
         // que vuela por la pantalla toma el relevo visualmente.
         oldSlide.style.transition = 'none';
         oldSlide.classList.remove('is-active');
+        if (oldImg) oldImg.tabIndex = -1;
         requestAnimationFrame(() => { oldSlide.style.transition = ''; });
       }
-      if (newSlide) newSlide.classList.add('is-active');
+      if (newSlide) {
+        newSlide.classList.add('is-active');
+        if (newImg) newImg.tabIndex = 0;
+      }
 
       slideIndex = newIndex;
       updateDots();
+      if (moveFocus && newImg) newImg.focus();
     }
     function nextSlide() { goToSlide(slideIndex + 1); }
     function prevSlide() { goToSlide(slideIndex - 1); }
@@ -428,12 +487,29 @@
       autoplayTimer = null;
     }
 
+    function handleMotionPreferenceChange(event) {
+      reducedMotion = event.matches;
+      if (!reducedMotion) return;
+
+      // Si la preferencia cambia con la página abierta, detener el movimiento
+      // inmediatamente. No se reactiva solo al desactivar la preferencia:
+      // esa decisión queda en manos de la persona usuaria.
+      autoplayOn = false;
+      stopAutoplay();
+      updateAutoplayControl();
+    }
+
+    if (typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', handleMotionPreferenceChange);
+    } else {
+      reducedMotionQuery.addListener(handleMotionPreferenceChange);
+    }
+
     prevBtn.addEventListener('click', () => { prevSlide(); if (autoplayOn) startAutoplay(); });
     nextBtn.addEventListener('click', () => { nextSlide(); if (autoplayOn) startAutoplay(); });
     autoplayBtn.addEventListener('click', () => {
       autoplayOn = !autoplayOn;
-      autoplayBtn.textContent = autoplayOn ? '⏸' : '▶';
-      autoplayBtn.setAttribute('aria-label', autoplayOn ? 'Pausar reproducción automática' : 'Reanudar reproducción automática');
+      updateAutoplayControl();
       if (autoplayOn) startAutoplay(); else stopAutoplay();
     });
 
@@ -486,8 +562,17 @@
         img.src = src;
         img.alt = `${etapa.titulo} — foto ${idx + 1}`;
         img.loading = 'lazy';
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', `Ampliar ${img.alt}`);
         img.style.transitionDelay = `${Math.min(idx, 14) * 0.05}s`;
         img.addEventListener('click', () => openLightbox(src, img.alt));
+        img.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openLightbox(src, img.alt);
+          }
+        });
         gridEl.appendChild(img);
       });
 
@@ -503,6 +588,11 @@
 
     /* ---------- Alternar entre carrusel y cuadrícula ---------- */
     function renderCurrentView() {
+      btnModeCarousel.setAttribute('aria-pressed', String(viewMode === 'carousel'));
+      btnModeGrid.setAttribute('aria-pressed', String(viewMode === 'grid'));
+      tabsEl.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.setAttribute('aria-controls', viewMode === 'carousel' ? 'gallery-carousel' : 'gallery-grid');
+      });
       if (viewMode === 'carousel') {
         carouselEl.hidden = false;
         gridEl.hidden = true;
@@ -532,21 +622,38 @@
 
     /* ---------- Lightbox (zoom de una foto) ---------- */
     function openLightbox(src, alt) {
+      lightboxTrigger = document.activeElement;
       lightboxImg.src = src;
       lightboxImg.alt = alt;
       lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      lightboxClose.focus();
       if (viewMode === 'carousel') stopAutoplay();
     }
     function closeLightbox() {
+      if (lightbox.hidden) return;
       lightbox.hidden = true;
       lightboxImg.removeAttribute('src');
+      document.body.style.overflow = '';
+      if (lightboxTrigger instanceof HTMLElement) lightboxTrigger.focus();
+      lightboxTrigger = null;
       if (viewMode === 'carousel' && autoplayOn) startAutoplay();
     }
 
     lightboxClose.addEventListener('click', closeLightbox);
     lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !lightbox.hidden) closeLightbox();
+      if (lightbox.hidden) return;
+      if (e.key === 'Escape') {
+        closeLightbox();
+        return;
+      }
+      if (e.key === 'Tab') {
+        // El visor solo contiene un control interactivo: mantener el foco
+        // en Cerrar evita acceder a elementos ocultos detrás del diálogo.
+        e.preventDefault();
+        lightboxClose.focus();
+      }
     });
 
     renderTabs();
@@ -711,6 +818,21 @@
       audio.play().then(updateIcons).catch(() => { /* el navegador bloqueó el autoplay */ });
     }
 
+    // Evita mezclar dos fuentes de audio: al iniciar un video se pausa la
+    // música ambiental, y al reanudar la música se detienen los videos.
+    document.addEventListener('play', (event) => {
+      if (event.target instanceof HTMLVideoElement && !audio.paused) {
+        audio.pause();
+      }
+    }, true);
+    audio.addEventListener('play', () => {
+      document.querySelectorAll('video').forEach((video) => {
+        if (!video.paused) video.pause();
+      });
+      updateIcons();
+    });
+    audio.addEventListener('pause', updateIcons);
+
     toggleBtn.addEventListener('click', () => {
       if (audio.paused) playAudio(); else audio.pause();
       updateIcons();
@@ -753,6 +875,10 @@
     const titulo = share.titulo || document.title;
     const texto = encodeURIComponent(`${titulo} - ${share.descripcion || ''}`);
     const encodedUrl = encodeURIComponent(url);
+    const qrModal = document.getElementById('qr-modal');
+    const qrClose = document.getElementById('qr-close');
+    const qrTrigger = document.getElementById('share-qr');
+    let previousBodyOverflow = '';
 
     document.getElementById('share-whatsapp').href = `https://wa.me/?text=${texto}%20${encodedUrl}`;
     document.getElementById('share-facebook').href = `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`;
@@ -761,11 +887,23 @@
     document.getElementById('share-x').href = `https://twitter.com/intent/tweet?text=${texto}&url=${encodedUrl}`;
     document.getElementById('share-email').href = `mailto:?subject=${encodeURIComponent(titulo)}&body=${texto}%20${encodedUrl}`;
 
+    function setShareMenuOpen(open, { focusMenu = false, restoreFocus = false } = {}) {
+      shareMenu.hidden = !open;
+      shareToggle.setAttribute('aria-expanded', String(open));
+
+      if (focusMenu) shareMenu.querySelector('a, button')?.focus();
+      if (restoreFocus) shareToggle.focus();
+    }
+
     shareToggle.addEventListener('click', () => {
-      shareMenu.hidden = !shareMenu.hidden;
+      const open = shareMenu.hidden;
+      setShareMenuOpen(open, { focusMenu: open });
     });
     document.addEventListener('click', (e) => {
-      if (!shareMenu.hidden && !e.target.closest('.share-panel')) shareMenu.hidden = true;
+      if (!shareMenu.hidden && !e.target.closest('.share-panel')) setShareMenuOpen(false);
+    });
+    shareMenu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setShareMenuOpen(false, { restoreFocus: true });
     });
 
     document.getElementById('share-copy').addEventListener('click', async () => {
@@ -777,10 +915,35 @@
       }
     });
 
-    document.getElementById('share-qr').addEventListener('click', () => openQrModal(url));
+    qrTrigger.addEventListener('click', () => {
+      previousBodyOverflow = document.body.style.overflow;
+      openQrModal(url);
+      document.body.style.overflow = 'hidden';
+      qrClose.focus();
+    });
 
-    document.getElementById('qr-close').addEventListener('click', () => {
-      document.getElementById('qr-modal').hidden = true;
+    function closeQrModal() {
+      if (qrModal.hidden) return;
+      qrModal.hidden = true;
+      document.body.style.overflow = previousBodyOverflow;
+      qrTrigger.focus();
+    }
+
+    qrClose.addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (event) => {
+      if (event.target === qrModal) closeQrModal();
+    });
+    qrModal.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeQrModal();
+        return;
+      }
+      if (event.key === 'Tab') {
+        // El diálogo solo contiene un control interactivo: mantener el foco
+        // en Cerrar impide navegar hacia elementos ocultos detrás del modal.
+        event.preventDefault();
+        qrClose.focus();
+      }
     });
 
     // Web Share API nativa en móviles, si está disponible, mediante el mismo botón principal

@@ -59,7 +59,7 @@
       <div class="names-layer" id="names-layer" aria-hidden="true"></div>
 
       <!-- Countdown overlay, positioned to match the original ornate frame -->
-      <section class="countdown-panel" id="countdown-panel" aria-live="polite">
+      <section class="countdown-panel" id="countdown-panel" role="timer" aria-live="off" aria-label="Cuenta regresiva para la ceremonia">
         <div class="countdown-labels">
           <span>DÍAS</span><span>HORAS</span><span>MINUTOS</span><span>SEGUNDOS</span>
         </div>
@@ -72,7 +72,7 @@
       </section>
 
       <!-- Celebration overlay, hidden until countdown reaches zero -->
-      <section class="celebration" id="celebration" hidden>
+      <section class="celebration" id="celebration" role="status" aria-live="polite" aria-atomic="true" hidden>
         <div class="celebration-content">
           <p class="celebration-message" id="celebration-message"></p>
         </div>
@@ -86,8 +86,8 @@
     <nav class="gallery-tabs" id="gallery-tabs" role="tablist" aria-label="Etapas escolares"></nav>
 
     <div class="gallery-viewmode" id="gallery-viewmode">
-      <button type="button" class="viewmode-btn viewmode-btn--active" data-mode="carousel" id="btn-mode-carousel">🎠 Carrusel</button>
-      <button type="button" class="viewmode-btn" data-mode="grid" id="btn-mode-grid">🔲 Cuadrícula</button>
+      <button type="button" class="viewmode-btn viewmode-btn--active" data-mode="carousel" id="btn-mode-carousel" aria-pressed="true">🎠 Carrusel</button>
+      <button type="button" class="viewmode-btn" data-mode="grid" id="btn-mode-grid" aria-pressed="false">🔲 Cuadrícula</button>
     </div>
 
     <div class="gallery-carousel" id="gallery-carousel">
@@ -111,7 +111,7 @@
   </section>
 
   <!-- Visor de fotos ampliadas -->
-  <div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Foto ampliada" hidden>
     <button id="lightbox-close" class="lightbox-close" aria-label="Cerrar">&times;</button>
     <img id="lightbox-img" alt="" loading="lazy" />
   </div>
@@ -136,7 +136,8 @@
 
     <!-- Compartir -->
     <div class="share-panel">
-      <button id="share-toggle" class="ctrl-btn" aria-label="Compartir" title="Compartir">
+      <button id="share-toggle" class="ctrl-btn" aria-label="Compartir" title="Compartir"
+        aria-haspopup="true" aria-controls="share-menu" aria-expanded="false">
         <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 1 0-3-3c0 .24.04.47.09.7L7.04 9.81A2.99 2.99 0 0 0 2 12a3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 5.92-.92 2.92 2.92 0 0 0-2-2.92z"/></svg>
       </button>
       <div class="share-menu" id="share-menu" hidden>
@@ -159,11 +160,11 @@
   </div>
 
   <!-- QR modal -->
-  <div class="qr-modal" id="qr-modal" hidden>
+  <div class="qr-modal" id="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title" hidden>
     <div class="qr-modal-content">
       <button id="qr-close" class="qr-close" aria-label="Cerrar">&times;</button>
       <div id="qr-code"></div>
-      <p>Escanea para compartir</p>
+      <p id="qr-modal-title">Escanea para compartir</p>
     </div>
   </div>
 
